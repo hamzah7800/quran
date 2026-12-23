@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Quran Tajweed</title>
-  <link href="https://fonts.googleapis.com/css2?family=Scheherazade+New:wght@400;600;700&family=Amiri+Quran&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <title>Quran Tajweed & Indo-Pak</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Scheherazade+New:wght@400;600;700&family=Amiri+Quran&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0b1120;
@@ -14,6 +14,12 @@
       --accent: #10b981;
       --border: #20304d;
       --ar-size: 27px;
+      --ar-font: 'Scheherazade New', 'Amiri Quran', serif;
+      --ar-lh: 2.05;
+    }
+    body.script-indopak {
+      --ar-font: 'Noto Nastaliq Urdu', 'Scheherazade New', 'Amiri Quran', serif;
+      --ar-lh: 2.55;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -70,7 +76,7 @@
     }
     .surah-banner {
       text-align: center;
-      font-family: 'Amiri Quran', 'Scheherazade New', serif;
+      font-family: 'Amiri Quran', var(--ar-font);
       font-size: 20px; color: var(--accent);
       background: rgba(16, 185, 129, 0.08);
       border: 1px solid rgba(16, 185, 129, 0.25);
@@ -80,9 +86,9 @@
     }
     .mushaf-text {
       direction: rtl; text-align: justify; text-align-last: center;
-      font-family: 'Scheherazade New', 'Amiri Quran', serif;
+      font-family: var(--ar-font);
       font-size: var(--ar-size);
-      line-height: 2.05;
+      line-height: var(--ar-lh);
       word-spacing: 2px;
     }
     .ayah-mark {
@@ -141,6 +147,7 @@
     <div class="bar">
       <input id="pageInput" type="number" min="1" max="604" placeholder="Pg" title="Page 1-604" />
       <select id="surahJump" title="Jump to Surah"><option>Surah...</option></select>
+      <button id="scriptBtn" class="active" title="Toggle Tajweed / Indo-Pak">TJ</button>
       <button id="bookmarkBtn" title="Bookmark page">☆</button>
       <button id="transBtn" title="Toggle Translation">EN</button>
       <button id="legendBtn" title="Tajweed Key">Key</button>
@@ -172,11 +179,13 @@
     const content = document.getElementById('content');
     const pageInput = document.getElementById('pageInput');
     const surahJump = document.getElementById('surahJump');
+    const scriptBtn = document.getElementById('scriptBtn');
     const pagerInfo = document.getElementById('pagerInfo');
     const bookmarkBtn = document.getElementById('bookmarkBtn');
     const transBtn = document.getElementById('transBtn');
     const legend = document.getElementById('legend');
 
+    let scriptMode = localStorage.getItem('scriptMode') === 'indopak' ? 'indopak' : 'tajweed';
     let currentPage = Number(localStorage.getItem('lastPage')) || 1;
     let bookmarks = JSON.parse(localStorage.getItem('pageBookmarks') || '[]');
     let showTrans = localStorage.getItem('showTrans') === 'true';
@@ -187,14 +196,35 @@
     document.documentElement.style.setProperty('--ar-size', arSize + 'px');
     transBtn.classList.toggle('active', showTrans);
 
+    function applyScriptModeUI() {
+      const isIndoPak = scriptMode === 'indopak';
+      document.body.classList.toggle('script-indopak', isIndoPak);
+      scriptBtn.textContent = isIndoPak ? 'IP' : 'TJ';
+      scriptBtn.title = isIndoPak ? 'Script: Indo-Pak (tap for Tajweed)' : 'Script: Tajweed (tap for Indo-Pak)';
+      if (isIndoPak) legend.classList.remove('open');
+      legendBtn.style.opacity = isIndoPak ? '0.45' : '1';
+    }
+    applyScriptModeUI();
+
+    scriptBtn.onclick = () => {
+      scriptMode = scriptMode === 'tajweed' ? 'indopak' : 'tajweed';
+      localStorage.setItem('scriptMode', scriptMode);
+      applyScriptModeUI();
+      loadPage(currentPage);
+    };
+
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, m => (
         { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]
       ));
     }
 
-    function parseTajweed(text) {
-      let out = escapeHtml(text || '');
+    function parseArabic(text) {
+      const safe = escapeHtml(text || '');
+      if (scriptMode === 'indopak') {
+        return safe.replace(/\[[a-z](?::[^\]]+)?\[|\]/gi, '');
+      }
+      let out = safe;
       for (let i = 0; i < 4; i++) {
         const next = out.replace(/\[([a-z])(?::[^[\]]+)?\[([^\[\]]+)\]/gi, (_, rule, chars) => (
           `<span class="tj-${rule.toLowerCase()}">${chars}</span>`
@@ -227,7 +257,11 @@
       if (box) box.classList.toggle('hidden', !showTrans);
     };
 
-    document.getElementById('legendBtn').onclick = () => legend.classList.toggle('open');
+    const legendBtn = document.getElementById('legendBtn');
+    legendBtn.onclick = () => {
+      if (scriptMode === 'indopak') return;
+      legend.classList.toggle('open');
+    };
     document.getElementById('fontPlus').onclick = () => changeFont(2);
     document.getElementById('fontMinus').onclick = () => changeFont(-2);
     function changeFont(d) {
@@ -317,15 +351,16 @@
     }
 
     function renderPageData(data, page, tag = '') {
-      const [tj, en, au] = Array.isArray(data) ? data : [data, null, null];
-      if (!tj?.ayahs?.length) throw new Error('Empty ayahs');
+      const [ar, en, au] = Array.isArray(data) ? data : [data, null, null];
+      if (!ar?.ayahs?.length) throw new Error('Empty ayahs');
 
-      const juz = tj.ayahs[0].juz || '';
+      const juz = ar.ayahs[0].juz || '';
+      const modeLabel = scriptMode === 'indopak' ? 'Indo-Pak' : 'Tajweed';
       let mushafHtml = '';
       let trHtml = '';
       let lastSurah = null;
 
-      tj.ayahs.forEach((ayah, i) => {
+      ar.ayahs.forEach((ayah, i) => {
         const sNum = ayah.surah?.number || '';
         if (sNum !== lastSurah) {
           mushafHtml += `<div class="surah-banner">${sNum}. ${escapeHtml(ayah.surah?.englishName || '')} — ${escapeHtml(ayah.surah?.name || '')}</div>`;
@@ -333,7 +368,7 @@
         }
         const audUrl = au?.ayahs?.[i]?.audio || '';
         const safeAud = escapeHtml(audUrl);
-        mushafHtml += `${parseTajweed(ayah.text)}<span class="ayah-mark" data-audio="${safeAud}" onclick="playAyah(this.dataset.audio, this)" title="${audUrl ? 'Tap to play' : 'Audio unavailable'}">۝${ayah.numberInSurah}</span> `;
+        mushafHtml += `${parseArabic(ayah.text)}<span class="ayah-mark" data-audio="${safeAud}" onclick="playAyah(this.dataset.audio, this)" title="${audUrl ? 'Tap to play' : 'Audio unavailable'}">۝${ayah.numberInSurah}</span> `;
         if (en?.ayahs?.[i]?.text) {
           trHtml += `<div class="tr-line"><span class="tr-num">${sNum}:${ayah.numberInSurah}</span>${escapeHtml(en.ayahs[i].text)}</div>`;
         }
@@ -343,7 +378,7 @@
         <section class="page-sheet">
           <div class="page-meta">
             <span>${juz ? `Juz ${juz}` : ''}</span>
-            <span>Page ${page} of 604${tag ? ` · ${escapeHtml(tag)}` : ''}</span>
+            <span>${modeLabel} · Page ${page} of 604${tag ? ` · ${escapeHtml(tag)}` : ''}</span>
           </div>
           <div class="mushaf-text">${mushafHtml}</div>
           <div id="trBox" class="translation-box ${showTrans && trHtml ? '' : 'hidden'}">${trHtml || 'Translation unavailable.'}</div>
@@ -357,10 +392,11 @@
       pageInput.value = String(page);
       content.innerHTML = '<div class="loading">Loading page...</div>';
 
-      const cacheKey = `quran_page_v2_${page}`;
+      const primaryEdition = scriptMode === 'indopak' ? 'quran-uthmani' : 'quran-tajweed';
+      const cacheKey = `quran_page_v3_${scriptMode}_${page}`;
 
       try {
-        const json = await fetchJson(`${API}/page/${page}/editions/quran-tajweed,en.sahih,ar.alafasy`);
+        const json = await fetchJson(`${API}/page/${page}/editions/${primaryEdition},en.sahih,ar.alafasy`);
         if (!Array.isArray(json?.data) || !json.data[0]?.ayahs?.length) {
           throw new Error('Bad combined payload');
         }
@@ -369,7 +405,7 @@
         return;
       } catch (comboErr) {
         try {
-          const fallback = await fetchJson(`${API}/page/${page}/quran-tajweed`);
+          const fallback = await fetchJson(`${API}/page/${page}/${primaryEdition}`);
           if (fallback?.data?.ayahs?.length) {
             try { localStorage.setItem(cacheKey, JSON.stringify([fallback.data, null, null])); } catch {}
             renderPageData([fallback.data, null, null], page, 'text only');

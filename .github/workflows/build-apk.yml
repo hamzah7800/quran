@@ -17,18 +17,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: "11.0"
-          api-level: 34
-          build-tools-version: "34.0.0"
+      - uses: android-actions/setup-android@v4
       - run: |
           npm ci
           npx cap add android || true
           npx cap sync android
       - name: Hook hardware volume keys for page navigation
         run: |
-          node -e "const fs = require('fs'); const p = 'android/app/src/main/java/com/hamzah/qurantajweed/MainActivity.java'; if (fs.existsSync(p)) { let s = fs.readFileSync(p, 'utf8'); const hook = '\n  @Override\n  public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {\n    if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) {\n      if (getBridge() != null && getBridge().getWebView() != null) {\n        getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(\\"window.quranNav && window.quranNav(-1)\\", null));\n      }\n      return true;\n    }\n    if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {\n      if (getBridge() != null && getBridge().getWebView() != null) {\n        getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(\\"window.quranNav && window.quranNav(1)\\", null));\n      }\n      return true;\n    }\n    return super.onKeyDown(keyCode, event);\n  }\n'; if (!s.includes('onKeyDown')) { s = s.replace(/\}\s*$/, hook + '}\n'); fs.writeFileSync(p, s); } }"
+          node -e "const fs = require('fs'); const p = 'android/app/src/main/java/com/hamzah/qurantajweed/MainActivity.java'; if (fs.existsSync(p)) { let s = fs.readFileSync(p, 'utf8'); const hook = '\n  @Override\n  public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {\n    if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) {\n      if (getBridge() != null && getBridge().getWebView() != null) {\n        getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(\"window.quranNav && window.quranNav(-1)\", null));\n      }\n      return true;\n    }\n    if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {\n      if (getBridge() != null && getBridge().getWebView() != null) {\n        getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(\"window.quranNav && window.quranNav(1)\", null));\n      }\n      return true;\n    }\n    return super.onKeyDown(keyCode, event);\n  }\n'; if (!s.includes('onKeyDown')) { s = s.replace(/\}\s*$/, hook + '}\n'); fs.writeFileSync(p, s); } }"
       - run: |
           cd android
           chmod +x gradlew

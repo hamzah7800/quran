@@ -19,13 +19,13 @@
     body {
       background: var(--bg); color: var(--text);
       font-family: 'Inter', system-ui, sans-serif;
-      padding-bottom: 52px;
+      padding-bottom: 54px;
     }
 
     /* Compact top bar */
     header {
       position: sticky; top: 0; z-index: 20;
-      background: rgba(11, 17, 32, 0.94); backdrop-filter: blur(8px);
+      background: rgba(11, 17, 32, 0.95); backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
       padding: 6px 8px; display: flex; flex-direction: column; gap: 6px;
     }
@@ -62,7 +62,7 @@
       box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.08);
     }
     .page-meta {
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
       font-size: 11px; color: var(--muted);
       border-bottom: 1px solid var(--border);
       padding-bottom: 6px; margin-bottom: 10px;
@@ -91,6 +91,7 @@
       color: var(--accent);
       margin: 0 3px;
       vertical-align: middle;
+      cursor: pointer;
     }
     .ayah-mark.playing {
       background: var(--accent); color: #062016;
@@ -176,7 +177,7 @@
 
     let currentPage = Number(localStorage.getItem('lastPage')) || 1;
     let bookmarks = JSON.parse(localStorage.getItem('pageBookmarks') || '[]');
-    let showTrans = localStorage.getItem('showTrans') === 'true'; // off by default for Mushaf feel
+    let showTrans = localStorage.getItem('showTrans') === 'true';
     let arSize = Number(localStorage.getItem('arSize')) || 27;
     let currentAudio = null;
     let activeMark = null;
@@ -185,15 +186,21 @@
     transBtn.classList.toggle('active', showTrans);
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => (
+      return String(str || '').replace(/[&<>"']/g, m => (
         { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]
       ));
     }
 
     function parseTajweed(text) {
-      return escapeHtml(text).replace(/\[([a-z])(?::\d+)?\[([^\]]+)\]/gi, (_, rule, chars) => (
-        `<span class="tj-${rule.toLowerCase()}">${chars}</span>`
-      ));
+      let out = escapeHtml(text || '');
+      for (let i = 0; i < 4; i++) {
+        const next = out.replace(/\[([a-z])(?::[^[\]]+)?\[([^\[\]]+)\]/gi, (_, rule, chars) => (
+          `<span class="tj-${rule.toLowerCase()}">${chars}</span>`
+        ));
+        if (next === out) break;
+        out = next;
+      }
+      return out.replace(/\[[a-z](?::[^\]]+)?\[|\]/gi, '');
     }
 
     function updateBookmark() {
@@ -247,6 +254,7 @@
     });
 
     function playAyah(url, el) {
+      if (!url) return;
       if (currentAudio) {
         currentAudio.pause();
         if (activeMark) activeMark.classList.remove('playing');
@@ -259,7 +267,11 @@
       currentAudio = new Audio(url);
       activeMark = el;
       el.classList.add('playing');
-      currentAudio.play();
+      currentAudio.play().catch(() => {
+        el.classList.remove('playing');
+        activeMark = null;
+        currentAudio = null;
+      });
       currentAudio.onended = () => {
         el.classList.remove('playing');
         activeMark = null;
@@ -267,60 +279,117 @@
       };
     }
 
+    async function fetchJson(url, timeoutMs = 10000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function initSurahJump() {
-      const res = await fetch(`${API}/surah`);
-      const { data } = await res.json();
-      surahJump.innerHTML = '<option value="">Surah...</option>' + data.map(s =>
-        `<option value="${s.number}">${s.number}. ${escapeHtml(s.englishName)}</option>`
-      ).join('');
-      surahJump.onchange = async () => {
-        if (!surahJump.value) return;
-        const r = await fetch(`${API}/surah/${surahJump.value}`);
-        const d = await r.json();
-        const firstPage = d.data.ayahs[0]?.page || 1;
-        goToPage(firstPage);
-      };
+      try {
+        const cached = localStorage.getItem('quran_surahs_v1');
+        let data = cached ? JSON.parse(cached) : null;
+        if (!data) {
+          const json = await fetchJson(`${API}/surah`);
+          data = json.data;
+          try { localStorage.setItem('quran_surahs_v1', JSON.stringify(data)); } catch {}
+        }
+        surahJump.innerHTML = '<option value="">Surah...</option>' + data.map(s =>
+          `<option value="${s.number}">${s.number}. ${escapeHtml(s.englishName)}</option>`
+        ).join('');
+        surahJump.onchange = async () => {
+          if (!surahJump.value) return;
+          try {
+            const d = await fetchJson(`${API}/surah/${surahJump.value}`);
+            const firstPage = d.data?.ayahs?.[0]?.page || 1;
+            goToPage(firstPage);
+          } catch {}
+        };
+      } catch {}
+    }
+
+    function renderPageData(data, page, tag = '') {
+      const [tj, en, au] = Array.isArray(data) ? data : [data, null, null];
+      if (!tj?.ayahs?.length) throw new Error('Empty ayahs');
+
+      const juz = tj.ayahs[0].juz || '';
+      let mushafHtml = '';
+      let trHtml = '';
+      let lastSurah = null;
+
+      tj.ayahs.forEach((ayah, i) => {
+        const sNum = ayah.surah?.number || '';
+        if (sNum !== lastSurah) {
+          mushafHtml += `<div class="surah-banner">${sNum}. ${escapeHtml(ayah.surah?.englishName || '')} — ${escapeHtml(ayah.surah?.name || '')}</div>`;
+          lastSurah = sNum;
+        }
+        const audUrl = au?.ayahs?.[i]?.audio || '';
+        const safeAud = escapeHtml(audUrl);
+        mushafHtml += `${parseTajweed(ayah.text)}<span class="ayah-mark" data-audio="${safeAud}" onclick="playAyah(this.dataset.audio, this)" title="${audUrl ? 'Tap to play' : 'Audio unavailable'}">۝${ayah.numberInSurah}</span> `;
+        if (en?.ayahs?.[i]?.text) {
+          trHtml += `<div class="tr-line"><span class="tr-num">${sNum}:${ayah.numberInSurah}</span>${escapeHtml(en.ayahs[i].text)}</div>`;
+        }
+      });
+
+      content.innerHTML = `
+        <section class="page-sheet">
+          <div class="page-meta">
+            <span>${juz ? `Juz ${juz}` : ''}</span>
+            <span>Page ${page} of 604${tag ? ` · ${escapeHtml(tag)}` : ''}</span>
+          </div>
+          <div class="mushaf-text">${mushafHtml}</div>
+          <div id="trBox" class="translation-box ${showTrans && trHtml ? '' : 'hidden'}">${trHtml || 'Translation unavailable.'}</div>
+        </section>
+      `;
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
     async function loadPage(page) {
       pagerInfo.textContent = `Page ${page} / 604`;
       pageInput.value = String(page);
       content.innerHTML = '<div class="loading">Loading page...</div>';
+
+      const cacheKey = `quran_page_v2_${page}`;
+
       try {
-        const res = await fetch(`${API}/page/${page}/editions/quran-tajweed,en.sahih,ar.alafasy`);
-        const { data } = await res.json();
-        const [tj, en, au] = data;
-
-        const first = tj.ayahs[0];
-        const juz = first.juz;
-        let mushafHtml = '';
-        let trHtml = '';
-        let lastSurah = null;
-
-        tj.ayahs.forEach((ayah, i) => {
-          const sNum = ayah.surah.number;
-          if (sNum !== lastSurah) {
-            mushafHtml += `<div class="surah-banner">${sNum}. ${escapeHtml(ayah.surah.englishName)} — ${escapeHtml(ayah.surah.name)}</div>`;
-            lastSurah = sNum;
+        const json = await fetchJson(`${API}/page/${page}/editions/quran-tajweed,en.sahih,ar.alafasy`);
+        if (!Array.isArray(json?.data) || !json.data[0]?.ayahs?.length) {
+          throw new Error('Bad combined payload');
+        }
+        try { localStorage.setItem(cacheKey, JSON.stringify(json.data)); } catch {}
+        renderPageData(json.data, page);
+        return;
+      } catch (comboErr) {
+        try {
+          const fallback = await fetchJson(`${API}/page/${page}/quran-tajweed`);
+          if (fallback?.data?.ayahs?.length) {
+            try { localStorage.setItem(cacheKey, JSON.stringify([fallback.data, null, null])); } catch {}
+            renderPageData([fallback.data, null, null], page, 'text only');
+            return;
           }
-          const audUrl = au.ayahs[i].audio;
-          mushafHtml += `${parseTajweed(ayah.text)}<span class="ayah-mark" onclick="playAyah('${audUrl}', this)" title="Tap to play">۝${ayah.numberInSurah}</span> `;
-          trHtml += `<div class="tr-line"><span class="tr-num">${sNum}:${ayah.numberInSurah}</span>${escapeHtml(en.ayahs[i].text)}</div>`;
-        });
+        } catch {}
 
+        try {
+          const cached = localStorage.getItem(cacheKey);
+          if (cached) {
+            renderPageData(JSON.parse(cached), page, 'cached');
+            return;
+          }
+        } catch {}
+
+        const msg = comboErr?.name === 'AbortError' ? 'Timeout' : (comboErr?.message || 'Network error');
         content.innerHTML = `
-          <section class="page-sheet">
-            <div class="page-meta">
-              <span>Juz ${juz}</span>
-              <span>Page ${page} of 604</span>
-            </div>
-            <div class="mushaf-text">${mushafHtml}</div>
-            <div id="trBox" class="translation-box ${showTrans ? '' : 'hidden'}">${trHtml}</div>
-          </section>
+          <div class="loading">
+            Couldn’t load page (${escapeHtml(msg)}).<br><br>
+            <button onclick="loadPage(${page})">Retry</button>
+          </div>
         `;
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      } catch {
-        content.innerHTML = '<div class="loading">Couldn’t load page. Check connection.</div>';
       }
     }
 

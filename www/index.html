@@ -7,51 +7,53 @@
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
+      --bg: #0b1120;
+      --card: #131c31;
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #10b981;
-      --border: #334155;
-      --ar-size: 30px;
+      --border: #24324d;
+      --ar-size: 32px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: var(--bg); color: var(--text);
       font-family: 'Inter', system-ui, sans-serif;
-      padding-bottom: 40px;
+      padding-bottom: 76px;
     }
     header {
       position: sticky; top: 0; z-index: 20;
-      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+      background: rgba(11, 17, 32, 0.94); backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
     }
-    .row { display: flex; gap: 8px; align-items: center; }
-    select, button {
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    input, select, button {
       background: var(--card); color: var(--text);
       border: 1px solid var(--border); border-radius: 10px;
-      padding: 9px 12px; font-size: 14px; font-family: inherit;
+      padding: 8px 10px; font-size: 13px; font-family: inherit;
     }
-    select { flex: 1; }
+    input { width: 110px; }
+    select { flex: 1; min-width: 150px; }
     button { cursor: pointer; font-weight: 500; }
+    button.active { border-color: var(--accent); color: var(--accent); }
     button:active { opacity: 0.75; }
     .legend {
       display: none; flex-wrap: wrap; gap: 6px;
-      padding-top: 4px; font-size: 11px;
+      padding-top: 2px; font-size: 11px;
     }
     .legend.open { display: flex; }
     .chip {
       padding: 3px 8px; border-radius: 99px;
-      background: #0b1120; border: 1px solid var(--border);
+      background: var(--bg); border: 1px solid var(--border);
       display: inline-flex; align-items: center; gap: 5px;
     }
     .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
-    #content { padding: 14px; max-width: 780px; margin: 0 auto; }
+    #content { padding: 14px; max-width: 820px; margin: 0 auto; }
     .bismillah {
       text-align: center; font-family: 'Amiri Quran', serif;
-      font-size: 28px; color: var(--accent); margin: 12px 0 20px;
+      font-size: 28px; color: var(--accent); margin: 8px 0 18px;
     }
     .ayah {
       background: var(--card); border: 1px solid var(--border);
@@ -59,46 +61,57 @@
     }
     .ayah-head {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 12px; color: var(--muted); font-size: 12px;
+      margin-bottom: 10px; color: var(--muted); font-size: 12px; gap: 8px;
     }
     .badge {
-      background: #0f172a; border: 1px solid var(--border);
+      background: var(--bg); border: 1px solid var(--border);
       padding: 3px 9px; border-radius: 99px; color: var(--accent); font-weight: 600;
     }
     .arabic {
       direction: rtl; text-align: right;
       font-family: 'Amiri Quran', serif;
-      font-size: var(--ar-size); line-height: 2.2;
+      font-size: var(--ar-size); line-height: 2.25;
       margin-bottom: 12px; word-spacing: 3px;
     }
     .translation {
-      font-size: 14px; line-height: 1.55; color: #cbd5e1;
+      font-size: 14px; line-height: 1.6; color: #cbd5e1;
       border-top: 1px solid var(--border); padding-top: 10px;
     }
-    .loading { text-align: center; padding: 40px 0; color: var(--muted); }
+    .translation.hidden { display: none; }
+    .loading { text-align: center; padding: 48px 0; color: var(--muted); }
 
-    /* Tajweed Rules Colors (AlQuran Cloud standard) */
-    .tj-h, .tj-s, .tj-l { color: #94a3b8; }       /* Silent / Hamzatul Wasl / Lam Shamsiyah */
-    .tj-n { color: #60a5fa; }                     /* Madd Normal (2) */
-    .tj-p { color: #3b82f6; }                     /* Madd Permissible (2/4/6) */
-    .tj-m { color: #2563eb; font-weight: bold; }  /* Madd Necessary (6) */
-    .tj-o { color: #f97316; }                     /* Madd Obligatory (4/5) */
-    .tj-q { color: #ef4444; }                     /* Qalqalah (Echo) */
-    .tj-c { color: #f43f5e; }                     /* Ikhfa Shafawi */
-    .tj-f { color: #ec4899; }                     /* Ikhfa */
-    .tj-w { color: #a855f7; }                     /* Idgham Shafawi */
-    .tj-i { color: #c084fc; }                     /* Iqlab */
-    .tj-a { color: #22c55e; }                     /* Idgham with Ghunnah */
-    .tj-u { color: #86efac; }                     /* Idgham without Ghunnah */
-    .tj-d { color: #14b8a6; }                     /* Idgham Mutajanisayn */
-    .tj-b { color: #2dd4bf; }                     /* Idgham Mutaqaribayn */
-    .tj-g { color: #eab308; }                     /* Ghunnah (Nasalization) */
+    .pager {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      background: rgba(11, 17, 32, 0.96); border-top: 1px solid var(--border);
+      padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .pager-info { font-size: 12px; color: var(--muted); text-align: center; }
+
+    /* Tajweed colors */
+    .tj-h, .tj-s, .tj-l { color: #94a3b8; }
+    .tj-n { color: #60a5fa; }
+    .tj-p { color: #3b82f6; }
+    .tj-m { color: #2563eb; font-weight: bold; }
+    .tj-o { color: #f97316; }
+    .tj-q { color: #ef4444; }
+    .tj-c { color: #f43f5e; }
+    .tj-f { color: #ec4899; }
+    .tj-w { color: #a855f7; }
+    .tj-i { color: #c084fc; }
+    .tj-a { color: #22c55e; }
+    .tj-u { color: #86efac; }
+    .tj-d { color: #14b8a6; }
+    .tj-b { color: #2dd4bf; }
+    .tj-g { color: #eab308; }
   </style>
 </head>
 <body>
   <header>
     <div class="row">
+      <input id="searchInput" type="search" placeholder="Search surah..." />
       <select id="surahSelect"><option>Loading Surahs...</option></select>
+      <button id="bookmarkBtn" title="Bookmark">☆</button>
+      <button id="transBtn" class="active" title="Toggle Translation">EN</button>
       <button id="legendBtn" title="Tajweed Key">Colors</button>
       <button id="fontMinus">A-</button>
       <button id="fontPlus">A+</button>
@@ -117,30 +130,108 @@
 
   <main id="content"><div class="loading">Loading Quran...</div></main>
 
+  <div class="pager">
+    <button id="prevBtn">← Prev (Vol+)</button>
+    <div class="pager-info" id="pagerInfo">Surah 1 / 114</div>
+    <button id="nextBtn">Next (Vol-) →</button>
+  </div>
+
   <script>
     const API = 'https://api.alquran.cloud/v1';
     const surahSelect = document.getElementById('surahSelect');
+    const searchInput = document.getElementById('searchInput');
     const content = document.getElementById('content');
     const legend = document.getElementById('legend');
+    const pagerInfo = document.getElementById('pagerInfo');
+    const bookmarkBtn = document.getElementById('bookmarkBtn');
+    const transBtn = document.getElementById('transBtn');
+
+    let allSurahs = [];
+    let currentSurah = Number(localStorage.getItem('lastSurah')) || 1;
+    let bookmarks = JSON.parse(localStorage.getItem('bookmarks') || '[]');
+    let showTrans = localStorage.getItem('showTrans') !== 'false';
+    let arSize = Number(localStorage.getItem('arSize')) || 32;
     let currentAudio = null;
-    let arSize = Number(localStorage.getItem('arSize')) || 30;
+
     document.documentElement.style.setProperty('--ar-size', arSize + 'px');
+    transBtn.classList.toggle('active', showTrans);
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function parseTajweed(text) {
+      const safe = escapeHtml(text);
+      return safe.replace(/\[([a-z])(?::\d+)?\[([^\]]+)\]/gi, (_, rule, chars) => {
+        return `<span class="tj-${rule.toLowerCase()}">${chars}</span>`;
+      });
+    }
+
+    function updateBookmarkIcon() {
+      const saved = bookmarks.includes(currentSurah);
+      bookmarkBtn.textContent = saved ? '★' : '☆';
+      bookmarkBtn.classList.toggle('active', saved);
+    }
+
+    bookmarkBtn.onclick = () => {
+      if (bookmarks.includes(currentSurah)) {
+        bookmarks = bookmarks.filter(n => n !== currentSurah);
+      } else {
+        bookmarks.push(currentSurah);
+      }
+      localStorage.setItem('bookmarks', JSON.stringify(bookmarks));
+      updateBookmarkIcon();
+    };
+
+    transBtn.onclick = () => {
+      showTrans = !showTrans;
+      localStorage.setItem('showTrans', showTrans);
+      transBtn.classList.toggle('active', showTrans);
+      document.querySelectorAll('.translation').forEach(el => el.classList.toggle('hidden', !showTrans));
+    };
 
     document.getElementById('legendBtn').onclick = () => legend.classList.toggle('open');
     document.getElementById('fontPlus').onclick = () => changeFont(3);
     document.getElementById('fontMinus').onclick = () => changeFont(-3);
     function changeFont(d) {
-      arSize = Math.min(52, Math.max(20, arSize + d));
+      arSize = Math.min(54, Math.max(20, arSize + d));
       localStorage.setItem('arSize', arSize);
       document.documentElement.style.setProperty('--ar-size', arSize + 'px');
     }
 
-    // Parse AlQuran Cloud [code:num[text]] tajweed tags into colored HTML spans
-    function parseTajweed(text) {
-      return text.replace(/\[([a-z])(?::\d+)?\[([^\]]+)\]/gi, (_, rule, chars) => {
-        return `<span class="tj-${rule.toLowerCase()}">${chars}</span>`;
-      });
+    function renderSurahOptions(filter = '') {
+      const q = filter.trim().toLowerCase();
+      const list = allSurahs.filter(s =>
+        !q || String(s.number).includes(q) || s.englishName.toLowerCase().includes(q) || s.name.includes(q)
+      );
+      surahSelect.innerHTML = list.map(s =>
+        `<option value="${s.number}">${s.number}. ${s.englishName} (${s.name})${bookmarks.includes(s.number) ? ' ★' : ''}</option>`
+      ).join('');
+      if (list.some(s => s.number === currentSurah)) {
+        surahSelect.value = String(currentSurah);
+      }
     }
+
+    searchInput.oninput = () => renderSurahOptions(searchInput.value);
+    surahSelect.onchange = () => goToSurah(Number(surahSelect.value));
+
+    function goToSurah(num) {
+      currentSurah = Math.min(114, Math.max(1, Number(num) || 1));
+      localStorage.setItem('lastSurah', String(currentSurah));
+      surahSelect.value = String(currentSurah);
+      updateBookmarkIcon();
+      loadSurah(currentSurah);
+    }
+
+    // Hook used by Android Volume Up (-1) and Volume Down (+1)
+    window.quranNav = (delta) => goToSurah(currentSurah + delta);
+
+    document.getElementById('prevBtn').onclick = () => window.quranNav(-1);
+    document.getElementById('nextBtn').onclick = () => window.quranNav(1);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') window.quranNav(-1);
+      if (e.key === 'ArrowRight') window.quranNav(1);
+    });
 
     function playAudio(url, btn) {
       if (currentAudio) {
@@ -160,31 +251,26 @@
     async function loadSurahs() {
       const res = await fetch(`${API}/surah`);
       const { data } = await res.json();
-      surahSelect.innerHTML = data.map(s =>
-        `<option value="${s.number}">${s.number}. ${s.englishName} (${s.name})</option>`
-      ).join('');
-      const saved = localStorage.getItem('lastSurah') || '1';
-      surahSelect.value = saved;
-      surahSelect.onchange = () => {
-        localStorage.setItem('lastSurah', surahSelect.value);
-        loadSurah(surahSelect.value);
-      };
-      loadSurah(saved);
+      allSurahs = data;
+      renderSurahOptions();
+      updateBookmarkIcon();
+      loadSurah(currentSurah);
     }
 
     async function loadSurah(num) {
+      pagerInfo.textContent = `Surah ${num} / 114`;
       content.innerHTML = '<div class="loading">Loading Surah...</div>';
       try {
         const res = await fetch(`${API}/surah/${num}/editions/quran-tajweed,en.sahih,ar.alafasy`);
         const { data } = await res.json();
         const [tajweed, english, audio] = data;
 
-        let html = num !== '1' && num !== '9'
+        let html = num !== 1 && num !== 9
           ? '<div class="bismillah">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</div>'
           : '';
 
         tajweed.ayahs.forEach((ayah, i) => {
-          const eng = english.ayahs[i].text;
+          const eng = escapeHtml(english.ayahs[i].text);
           const aud = audio.ayahs[i].audio;
           html += `
             <div class="ayah">
@@ -193,7 +279,7 @@
                 <button class="play-btn" onclick="playAudio('${aud}', this)">▶ Play</button>
               </div>
               <div class="arabic">${parseTajweed(ayah.text)}</div>
-              <div class="translation">${eng}</div>
+              <div class="translation ${showTrans ? '' : 'hidden'}">${eng}</div>
             </div>`;
         });
         content.innerHTML = html;
